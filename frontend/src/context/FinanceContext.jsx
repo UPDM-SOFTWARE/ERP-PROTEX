@@ -63,7 +63,9 @@ export function FinanceProvider({ children }) {
 
     return Promise.all(tasks)
       .catch((err) => {
-        console.error('Error loading finance data:', err);
+        if (err?.status !== 401) {
+          console.error('Error loading finance data:', err);
+        }
       })
       .finally(() => {
         if (fetchAll) setLoading(false);
@@ -91,6 +93,15 @@ export function FinanceProvider({ children }) {
         socket.disconnect();
       };
     } else {
+      setCards([]);
+      setMovements([]);
+      setExpectedExpenses([]);
+      setReceivables([]);
+      setPayables([]);
+      setClients([]);
+      setDocuments([]);
+      setBudgets([]);
+      setBudgetCardIds([]);
       setLoading(false);
     }
   }, [token, user, fetchResources]);

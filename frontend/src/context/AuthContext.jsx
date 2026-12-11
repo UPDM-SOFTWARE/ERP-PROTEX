@@ -1,36 +1,66 @@
-import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
 import toast from 'react-hot-toast';
 import { API_URL } from '../utils/apiClient';
 
 const AuthContext = createContext();
 
+function isTokenExpired(token) {
+  if (!token || typeof token !== 'string') return true;
+  try {
+    const parts = token.split('.');
+    if (parts.length !== 3) return true;
+    const base64 = parts[1].replace(/-/g, '+').replace(/_/g, '/');
+    const padded = base64.padEnd(base64.length + ((4 - (base64.length % 4)) % 4), '=');
+    const payload = JSON.parse(atob(padded));
+    if (!payload.exp) return false;
+    // Consider expired if within 30s of expiration
+    return payload.exp * 1000 <= Date.now() + 30_000;
+  } catch {
+    return true;
+  }
+}
+
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [token, setToken] = useState(null);
   const [loading, setLoading] = useState(true);
+  const sessionExpiredHandledRef = useRef(false);
 
   useEffect(() => {
-    // Check if user is logged in
+    // Check if user is logged in and token is still valid
     const storedToken = localStorage.getItem('token');
     const storedUser = localStorage.getItem('user');
 
     if (storedToken && storedUser) {
-      try {
-        setToken(storedToken);
-        setUser(JSON.parse(storedUser));
-      } catch {
+      if (isTokenExpired(storedToken)) {
         localStorage.removeItem('token');
         localStorage.removeItem('user');
+      } else {
+        try {
+          setToken(storedToken);
+          setUser(JSON.parse(storedUser));
+          sessionExpiredHandledRef.current = false;
+        } catch {
+          localStorage.removeItem('token');
+          localStorage.removeItem('user');
+        }
       }
     }
     setLoading(false);
 
     const handleUnauthorized = () => {
+      if (sessionExpiredHandledRef.current) return;
+      const hadSession = Boolean(localStorage.getItem('token'));
+      sessionExpiredHandledRef.current = true;
       setToken(null);
       setUser(null);
       localStorage.removeItem('token');
       localStorage.removeItem('user');
-      toast.error('Tu sesión ha expirado por seguridad. Por favor, inicia sesión de nuevo.');
+      if (hadSession) {
+        toast.error('Tu sesión ha expirado por seguridad. Por favor, inicia sesión de nuevo.', {
+          id: 'session-expired'
+        });
+      }
     };
 
     window.addEventListener('auth:unauthorized', handleUnauthorized);
@@ -51,6 +81,7 @@ export function AuthProvider({ children }) {
         throw new Error(data.error || 'Error al iniciar sesión');
       }
 
+      sessionExpiredHandledRef.current = false;
       setToken(data.token);
       setUser(data.user);
       localStorage.setItem('token', data.token);
@@ -76,6 +107,7 @@ export function AuthProvider({ children }) {
         throw new Error(data.error || 'Error al registrar usuario');
       }
 
+      sessionExpiredHandledRef.current = false;
       setToken(data.token);
       setUser(data.user);
       localStorage.setItem('token', data.token);
@@ -101,6 +133,7 @@ export function AuthProvider({ children }) {
       return updatedUser;
     });
     if (newToken) {
+      sessionExpiredHandledRef.current = false;
       setToken(newToken);
       localStorage.setItem('token', newToken);
     }

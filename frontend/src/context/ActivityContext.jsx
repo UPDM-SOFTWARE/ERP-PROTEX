@@ -29,7 +29,13 @@ export function ActivityProvider({ children }) {
             setActivities(data.map(d => ({ ...d, timestamp: new Date(d.createdAt) })));
           }
         })
-        .catch(console.error);
+        .catch((err) => {
+          if (err?.status !== 401) {
+            console.error(err);
+          }
+        });
+    } else {
+      setActivities([]);
     }
   }, [token, user]);
 

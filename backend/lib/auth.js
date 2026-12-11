@@ -7,6 +7,8 @@ if (!process.env.JWT_SECRET) {
   console.warn('[SECURITY WARNING] JWT_SECRET is not set in environment variables. Set a strong JWT_SECRET in production.');
 }
 
+export const JWT_EXPIRES_IN = process.env.JWT_EXPIRES_IN || '7d';
+
 export const generateToken = (user) => {
   const ownerId = user.parentId || user.id;
   return jwt.sign(
@@ -20,7 +22,7 @@ export const generateToken = (user) => {
       companyName: user.companyName
     },
     JWT_SECRET,
-    { expiresIn: '24h' }
+    { expiresIn: JWT_EXPIRES_IN }
   );
 };
 
